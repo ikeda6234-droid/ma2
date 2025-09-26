@@ -1,0 +1,57 @@
+<!-- templates/index.html -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Music Analyzer</title>
+  </head>
+  <body>
+    <h1>曲をアップロードして分析</h1>
+    <form id="uploadForm" enctype="multipart/form-data">
+      <input type="file" name="file" id="fileInput" accept=".mp3,.wav,.ogg,.flac,.m4a" required>
+      <button type="submit">アップロードして解析</button>
+    </form>
+
+    <div id="result"></div>
+
+    <script>
+      const form = document.getElementById('uploadForm');
+      const resultDiv = document.getElementById('result');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fileInput = document.getElementById('fileInput');
+        if (!fileInput.files.length) return alert("ファイルを選んでください");
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]);
+
+        resultDiv.innerHTML = "解析中... 少し待ってください";
+        try {
+          const res = await fetch('/analyze', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (!res.ok) {
+            resultDiv.innerHTML = "<pre>" + JSON.stringify(data, null, 2) + "</pre>";
+            return;
+          }
+          resultDiv.innerHTML = `
+            <h2>解析結果</h2>
+            <p>BPM（推定）: ${data.bpm} (${data.tempo_label})</p>
+            <p>推定ジャンル（上位）: ${data.guessed_top}</p>
+            <p>その他候補: ${data.guessed_genres.join(', ')}</p>
+            <p>再生時間: ${data.duration_sec.toFixed(1)} 秒</p>
+            <p>スペクトログラム:</p>
+            <img src="${data.spectrogram_url}" style="max-width: 90%;" />
+            <h3>詳細特徴量（省略）</h3>
+            <pre>${JSON.stringify({
+              spectral_centroid_mean: data.spectral_centroid_mean,
+              zcr_mean: data.zcr_mean,
+              spectral_flatness_mean: data.spectral_flatness_mean
+            }, null, 2)}</pre>
+          `;
+        } catch (err) {
+          resultDiv.innerText = "エラー: " + err;
+        }
+      });
+    </script>
+  </body>
+</html>
